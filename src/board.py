@@ -6,16 +6,16 @@ class Board():
     
     def draw(self, screen):
         square_size = self.screen_size[1]/8
-        prymary_color = (238, 238, 210)
-        secundary_color = (118, 150, 86)
+        prymary_color = (240, 216, 180)
+        secundary_color = (181, 136, 98)
         
         if self.screen_size[0] > self.screen_size[1]:
-            screen_resize = (self.screen_size[0] - self.screen_size[1])/2
+            x_offset = (self.screen_size[0] - self.screen_size[1])/2
             
             for i in range(8):
                 for j in range(8):
                     rect = pygame.Rect(
-                        int((i*square_size) + screen_resize), 
+                        int((i*square_size) + x_offset), 
                         int(j*square_size), 
                         int(square_size + 1), 
                         int(square_size + 1)
