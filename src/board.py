@@ -7,7 +7,7 @@ class Board():
     def setup_pieces(self):
         for i in range(8):
             self.grid[1][i] = Pawn("black", (1, i))
-            self.grid[1][i] = Pawn("white", (6, i))
+            self.grid[6][i] = Pawn("white", (6, i))
             
         order = [Rook, Knight, Bishop, Queen, King, Bishop, Knight, Rook]
         for i, cls in enumerate(order):
