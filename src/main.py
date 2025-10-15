@@ -1,5 +1,6 @@
 import pygame
 from board import Board
+from board_render import BoardRender
 
 pygame.init()
 screen_size = (500, 500)
@@ -8,7 +9,8 @@ flags = pygame.RESIZABLE
 screen = pygame.display.set_mode((screen_size), flags)
 pygame.display.set_caption("HolyChess")
 
-board = Board(screen_size)
+board_render = BoardRender(screen_size)
+board = Board()
 
 clock = pygame.time.Clock()
 runnig = True
@@ -25,7 +27,8 @@ while runnig:
             board = Board(screen_size)
             
     screen.fill((0, 0, 0))
-    board.draw(screen)
+    board_render.draw(screen)
+    board.setup_pieces()
     pygame.display.update()
     
     clock.tick(60)

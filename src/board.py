@@ -1,40 +1,16 @@
-import pygame
+from piece import Pawn, Rook, Knight, Bishop, Queen, King
 
 class Board():
-    def __init__(self, screen_size):
-        self.screen_size = screen_size
+    def __init__(self):
+        self.grid = [[None for i in range(8)] for j in range(8)]
     
-    def draw(self, screen):
-        square_size = self.screen_size[1]/8
-        prymary_color = (240, 216, 180)
-        secundary_color = (181, 136, 98)
-        
-        if self.screen_size[0] > self.screen_size[1]:
-            x_offset = (self.screen_size[0] - self.screen_size[1])/2
+    def setup_pieces(self):
+        for i in range(8):
+            self.grid[1][i] = Pawn("black", (1, i))
+            self.grid[1][i] = Pawn("white", (6, i))
             
-            for i in range(8):
-                for j in range(8):
-                    rect = pygame.Rect(
-                        int((i*square_size) + x_offset), 
-                        int(j*square_size), 
-                        int(square_size + 1), 
-                        int(square_size + 1)
-                    )
-                    if (i+j)%2 == 0:
-                        pygame.draw.rect(screen, prymary_color, rect)
-                    else:
-                        pygame.draw.rect(screen, secundary_color, rect)
-        else:
-            for i in range(8):
-                for j in range(8):
-                    rect = pygame.Rect(
-                        int(i*square_size), 
-                        int(j*square_size), 
-                        int(square_size + 1), 
-                        int(square_size + 1)
-                        )
-                    if (i+j)%2 == 0:
-                        pygame.draw.rect(screen, prymary_color, rect)
-                    else:
-                        pygame.draw.rect(screen, secundary_color, rect)
+        order = [Rook, Knight, Bishop, Queen, King, Bishop, Knight, Rook]
+        for i, cls in enumerate(order):
+            self.grid[0][i] = cls("black", (0, i))
+            self.grid[7][i] = cls("white", (7, i))
                     
