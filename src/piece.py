@@ -126,4 +126,16 @@ class King(Piece):
         return f"{'w' if self.color == 'white' else 'b'}K"
     
     def is_valid_move(self, start, end, board):
-        pass
+        start_row, start_col = start
+        end_row, end_col = end
+        target = board[end_row][end_col]
+        
+        dr = abs(end_row - start_row)
+        dc = abs(end_col - start_col)
+        
+        if dr <= 1 or dc <= 1:
+            if target is None or target.color != self.color:
+                return True
+        
+        return False
+        
