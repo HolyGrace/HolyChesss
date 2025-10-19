@@ -72,7 +72,7 @@ class Knight(Piece):
         if (dr, dc) in [(1, 2), (2, 1)]:
             if target is None or target.color != self.color:
                 return True
-        
+
         return False
 
 class Bishop(Piece):
@@ -80,14 +80,46 @@ class Bishop(Piece):
         return f"{'w' if self.color == 'white' else 'b'}B"
     
     def is_valid_move(self, start, end, board):
-        pass
+        start_row, start_col = start
+        end_row, end_col = end
+        target = board[end_row][end_col]
+        
+        dr = end_row - start_row
+        dc = end_col - start_col
+        
+        if abs(dr) != abs(dc):
+            return False
+        
+        step_row = 1 if dr > 0 else -1
+        step_col = 1 if dc > 0 else -1
+        
+        row, col = start_row + step_row, start_col + step_col
+        while (row, col) != (end_row, end_col):
+            if board[row][col] is not None:
+                return False
+            row += step_row
+            col += step_col
+
+        if target is None or target.color != self.color:
+            return True
+        
+        
     
 class Queen(Piece):
     def symbol(self):
         return f"{'w' if self.color == 'white' else 'b'}Q"
     
     def is_valid_move(self, start, end, board):
-        pass
+        from piece import Rook, Bishop
+        
+        temp_rook = Rook(self.color, start)
+        temp_bishop = Bishop(self.color, start)
+        
+        return (
+            temp_rook.is_valid_move(start, end, board) 
+            or temp_bishop.is_valid_move(start, end, board)
+        )
+
     
 class King(Piece):
     def symbol(self):
