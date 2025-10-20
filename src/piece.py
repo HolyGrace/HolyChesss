@@ -45,7 +45,7 @@ class Rook(Piece):
         if end_row == start_row:
             if target is None or target.color != self.color:
                 for i in range(min(start_col, end_col) + 1, max(start_col, end_col)):
-                    if board[start_row][i] != None:
+                    if board[start_row][i] is not None:
                         return False
                 return True 
             return False
@@ -53,7 +53,7 @@ class Rook(Piece):
         if end_col == start_col:
             if target is None or target.color != self.color:
                 for i in range(min(start_row, end_row) + 1, max(start_row, end_row)):
-                    if board[i][start_col] != None:
+                    if board[i][start_col] is not None:
                         return False
                 return True 
             return False
@@ -103,15 +103,13 @@ class Bishop(Piece):
         if target is None or target.color != self.color:
             return True
         
-        
+        return False
     
 class Queen(Piece):
     def symbol(self):
         return f"{'w' if self.color == 'white' else 'b'}Q"
     
-    def is_valid_move(self, start, end, board):
-        from piece import Rook, Bishop
-        
+    def is_valid_move(self, start, end, board):       
         temp_rook = Rook(self.color, start)
         temp_bishop = Bishop(self.color, start)
         
@@ -133,7 +131,7 @@ class King(Piece):
         dr = abs(end_row - start_row)
         dc = abs(end_col - start_col)
         
-        if dr <= 1 or dc <= 1:
+        if dr <= 1 and dc <= 1:
             if target is None or target.color != self.color:
                 return True
         
