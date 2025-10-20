@@ -15,7 +15,7 @@ class BoardRender:
                 asset = pygame.transform.smoothscale(asset, (int(square_size), int(square_size)))
                 self.pieces_assets[f"{color}{name}"] = asset
 
-    def draw(self, board, screen_size):
+    def draw(self, board, screen_size, valid_moves=None):
         width, height = screen_size
         square_size = min(width, height) // 8
         prymary_color = (240, 216, 180)
@@ -44,3 +44,10 @@ class BoardRender:
                     asset = self.pieces_assets.get(key)
                     if asset:
                         self.screen.blit(asset, rect.topleft)
+                        
+        if valid_moves:
+            color_hints = (130, 151, 106)
+            for move in valid_moves:
+                x = x_offset + move[1] * square_size + square_size / 2
+                y = y_offset + move[0] * square_size + square_size / 2
+                pygame.draw.circle(self.screen, color_hints, (x, y), square_size / 6)
