@@ -36,3 +36,27 @@ class Board():
                     
         return False
     
+    def is_checkmate(self, color):
+        if not self.is_in_check(color):
+            return False
+        
+        for row in range(8):
+            for col in range(8):
+                piece = self.grid[row][col]
+                if piece and piece.color == color:
+                    for i in range(8):
+                        for j in range(8):
+                            if piece.is_valid_move((row, col), (i, j), self.grid):
+                                original_piece = self.grid[i][j]
+                                self.grid[i][j] = piece
+                                self.grid[row][col] = None
+                                still_in_check = self.is_in_check(color)
+                                
+                                self.grid[row][col] = piece
+                                self.grid[i][j] = original_piece
+                                
+                                if not still_in_check:
+                                    return False
+
+        return True
+    

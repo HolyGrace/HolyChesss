@@ -24,6 +24,7 @@ class Game:
         
         if 0 <= row < 8 and 0 <= col < 8:
             if self.selected:
+                # If the same piece is clicked, it is deselected
                 if self.selected == (row, col):
                     self.selected = None
                     self.valid_moves = []
@@ -44,8 +45,15 @@ class Game:
                         print("Invalid move: You can't put your king in check")
                     else:                    
                         piece.position = (row, col)
-                        self.turn = "black" if self.turn == "white" else "white"
-                        print(f"Turn: {self.turn}")
+                        next_turn = "black" if self.turn == "white" else "white"
+                        
+                        if self.board.is_checkmate(next_turn):
+                            print(f"Checkmate! {self.turn} wins!")
+                        else:
+                            if self.board.is_in_check(next_turn):
+                                print(f"Check to {next_turn}!")
+                                
+                        self.turn = next_turn
                         
                     self.selected = None
                     self.valid_moves = []
@@ -74,9 +82,11 @@ class Game:
                                 if not still_in_check:
                                     self.valid_moves.append((i, j))
                 else:
+                    # Click on an opponent's piece or an empty square
                     self.selected = None
                     self.valid_moves = []                    
-                        
+        
+        # Click outside the board                
         else:
             self.selected = None
             self.valid_moves = []
