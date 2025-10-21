@@ -24,6 +24,7 @@ class Game:
         
         if 0 <= row < 8 and 0 <= col < 8:
             if self.selected:
+                # If the same piece is clicked, it is deselected
                 if self.selected == (row, col):
                     self.selected = None
                     self.valid_moves = []
@@ -32,32 +33,66 @@ class Game:
                 piece = self.board.grid[self.selected[0]][self.selected[1]]
                 
                 if piece and piece.is_valid_move(self.selected, (row, col), self.board.grid):
+                    original_piece = self.board.grid[row][col]
                     self.board.grid[row][col] = piece
                     self.board.grid[self.selected[0]][self.selected[1]] = None
-                    piece.position = (row, col)
-                    self.turn = "black" if self.turn == "white" else "white"
-                self.selected = None
-                self.valid_moves = []
-            else:
-                if self.board.grid[row][col]:
-                    if self.board.grid[row][col].color == self.turn:
-                        self.selected = (row, col)
-                        focus = self.board.grid[self.selected[0]][self.selected[1]]
+                    
+                    in_check = self.board.is_in_check(self.turn)
+                    
+                    if in_check:
+                        self.board.grid[self.selected[0]][self.selected[1]] = piece 
+                        self.board.grid[row][col] = original_piece
+                        print("Invalid move: You can't put your king in check")
+                    else:                    
+                        piece.position = (row, col)
+                        next_turn = "black" if self.turn == "white" else "white"
                         
-                        if focus:
-                            self.valid_moves = []
-                            for i in range(8):
-                                for j in range(8):
-                                    if focus.is_valid_move(self.selected, (i, j), self.board.grid):
-                                        self.valid_moves.append((i, j))
+                        if self.board.is_checkmate(next_turn):
+                            print(f"Checkmate! {self.turn} wins!")
+                        else:
+                            if self.board.is_in_check(next_turn):
+                                print(f"Check to {next_turn}!")
+                                
+                        self.turn = next_turn
+                        
+                    self.selected = None
+                    self.valid_moves = []
+                    
                 else:
                     self.selected = None
+                    self.valid_moves = []
+                
+            else:
+                piece = self.board.grid[row][col]
+                if piece and piece.color == self.turn:
+                    self.selected = (row, col)
+                    self.valid_moves = []
+                    
+                    for i in range(8):
+                        for j in range(8):
+                            if piece.is_valid_move(self.selected, (i, j), self.board.grid):
+                                original_piece = self.board.grid[i][j]
+                                self.board.grid[i][j] = piece
+                                self.board.grid[self.selected[0]][self.selected[1]] = None
+                                still_in_check = self.board.is_in_check(piece.color)
+                                
+                                self.board.grid[self.selected[0]][self.selected[1]] = piece
+                                self.board.grid[i][j] = original_piece
+
+                                if not still_in_check:
+                                    self.valid_moves.append((i, j))
+                else:
+                    # Click on an opponent's piece or an empty square
+                    self.selected = None
                     self.valid_moves = []                    
-                        
+        
+        # Click outside the board                
         else:
             self.selected = None
             self.valid_moves = []
-        print("Selected: ", self.selected, "Valid Moves: ", self.valid_moves)
+            
+        if __debug__:
+            print("Selected: ", self.selected, "| Valid Moves: ", self.valid_moves)
                     
     def update(self, screen_size):
         self.board_render.draw(self.board.grid, screen_size, self.valid_moves)
