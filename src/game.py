@@ -11,6 +11,13 @@ class Game:
         self.selected = None
         self.valid_moves = []
         self.turn = "white"
+        
+        # Initialize Pygame mixer
+        pygame.mixer.init()
+        self.sounds = {
+            "move": pygame.mixer.Sound("assets/sounds/Move.ogg"),
+            "capture": pygame.mixer.Sound("assets/sounds/Capture.ogg"),
+        }
     
     def handle_click(self, pos, screen_size):
         width, height = screen_size
@@ -45,6 +52,12 @@ class Game:
                         print("Invalid move: You can't put your king in check")
                     else:                    
                         piece.position = (row, col)
+                        
+                        if original_piece:
+                            self.sounds["capture"].play()
+                        else:
+                            self.sounds["move"].play() 
+                        
                         next_turn = "black" if self.turn == "white" else "white"
                         
                         if self.board.is_checkmate(next_turn):
