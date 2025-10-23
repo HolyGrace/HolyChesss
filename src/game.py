@@ -9,7 +9,9 @@ class Game:
         self.board.setup_pieces()
         self.board_render = BoardRender(screen)
         self.selected = None
+        self.checked_king_pos = None
         self.valid_moves = []
+        self.last_move = None
         self.turn = "white"
         
         # Initialize Pygame mixer
@@ -38,6 +40,17 @@ class Game:
                     return
                 
                 piece = self.board.grid[self.selected[0]][self.selected[1]]
+                target = self.board.grid[row][col]
+                
+                if target and target.color == piece.color:
+                    self.selected = (row, col)
+                    self.valid_moves = []
+                    
+                    for i in range(8):
+                        for j in range(8):
+                            if target.is_valid_move((row, col), (i, j), self.board.grid):
+                                self.valid_moves.append((i, j))
+                    return
                 
                 if piece and piece.is_valid_move(self.selected, (row, col), self.board.grid):
                     original_piece = self.board.grid[row][col]
@@ -52,6 +65,7 @@ class Game:
                         print("Invalid move: You can't put your king in check")
                     else:                    
                         piece.position = (row, col)
+                        self.last_move = (self.selected, (row, col))
                         
                         if original_piece:
                             self.sounds["capture"].play()
@@ -59,12 +73,16 @@ class Game:
                             self.sounds["move"].play() 
                         
                         next_turn = "black" if self.turn == "white" else "white"
+                        check_pos = self.board.is_in_check(next_turn)
                         
                         if self.board.is_checkmate(next_turn):
                             print(f"Checkmate! {self.turn} wins!")
+                            self.checked_king_pos = check_pos
+                        elif self.board.is_in_check(next_turn):
+                            print(f"Check to {next_turn}!")
+                            self.checked_king_pos = check_pos
                         else:
-                            if self.board.is_in_check(next_turn):
-                                print(f"Check to {next_turn}!")
+                            self.checked_king_pos = None
                                 
                         self.turn = next_turn
                         
@@ -108,5 +126,5 @@ class Game:
             print("Selected: ", self.selected, "| Valid Moves: ", self.valid_moves)
                     
     def update(self, screen_size):
-        self.board_render.draw(self.board.grid, screen_size, self.valid_moves)
+        self.board_render.draw(self.board.grid, screen_size, self.valid_moves, self.selected, self.last_move, self.checked_king_pos)
         

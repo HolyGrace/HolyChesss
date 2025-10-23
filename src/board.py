@@ -32,9 +32,9 @@ class Board():
                 piece = self.grid[i][j]
                 if piece and piece.color == enemy_color:
                     if piece.is_valid_move((i, j), king_pos, self.grid):
-                        return True
+                        return king_pos
                     
-        return False
+        return None
     
     def is_checkmate(self, color):
         if not self.is_in_check(color):
