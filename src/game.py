@@ -108,5 +108,5 @@ class Game:
             print("Selected: ", self.selected, "| Valid Moves: ", self.valid_moves)
                     
     def update(self, screen_size):
-        self.board_render.draw(self.board.grid, screen_size, self.valid_moves)
+        self.board_render.draw(self.board.grid, screen_size, self.valid_moves, self.selected)
         

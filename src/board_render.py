@@ -15,11 +15,14 @@ class BoardRender:
                 asset = pygame.transform.smoothscale(asset, (int(square_size), int(square_size)))
                 self.pieces_assets[f"{color}{name}"] = asset
 
-    def draw(self, board, screen_size, valid_moves=None):
+    def draw(self, board, screen_size, valid_moves=None, selected=None):
         width, height = screen_size
         square_size = min(width, height) // 8
         prymary_color = (240, 216, 180)
         secundary_color = (181, 136, 98)
+        # Light highlight color and dark highlight color
+        light_hc = (129, 150, 105)
+        dark_hc = (100, 110, 64)
         
         x_offset = (width - 8 * square_size) // 2
         y_offset = (height - 8 * square_size) // 2
@@ -36,6 +39,13 @@ class BoardRender:
                     int(square_size + 1), 
                     int(square_size + 1)
                 )
+                
+                if selected == (j, i):
+                    if (i + j) % 2 == 0:
+                        color = light_hc
+                    else:
+                        color = dark_hc
+                
                 pygame.draw.rect(self.screen, color, rect)
         
                 piece = board[j][i]
@@ -50,9 +60,9 @@ class BoardRender:
                 row, col = move
                 
                 if (row + col) % 2 == 0:
-                    color_hints = (129, 150, 105)
+                    color_hints = light_hc
                 else:
-                    color_hints = (100, 110, 64)
+                    color_hints = dark_hc
                     
                 x = x_offset + move[1] * square_size + square_size / 2
                 y = y_offset + move[0] * square_size + square_size / 2
