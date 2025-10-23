@@ -46,8 +46,14 @@ class BoardRender:
                         self.screen.blit(asset, rect.topleft)
                         
         if valid_moves:
-            color_hints = (130, 151, 106)
             for move in valid_moves:
+                row, col = move
+                
+                if (row + col) % 2 == 0:
+                    color_hints = (129, 150, 105)
+                else:
+                    color_hints = (100, 110, 64)
+                    
                 x = x_offset + move[1] * square_size + square_size / 2
                 y = y_offset + move[0] * square_size + square_size / 2
                 pygame.draw.circle(self.screen, color_hints, (x, y), square_size / 6)
