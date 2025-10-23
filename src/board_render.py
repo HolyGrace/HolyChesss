@@ -56,6 +56,8 @@ class BoardRender:
                         self.screen.blit(asset, rect.topleft)
                         
         if valid_moves:
+            selected_piece = board[selected[0]][selected[1]] if selected else None
+            
             for move in valid_moves:
                 row, col = move
                 
@@ -64,6 +66,50 @@ class BoardRender:
                 else:
                     color_hints = dark_hc
                     
-                x = x_offset + move[1] * square_size + square_size / 2
-                y = y_offset + move[0] * square_size + square_size / 2
-                pygame.draw.circle(self.screen, color_hints, (x, y), square_size / 6)
+                x = x_offset + col * square_size
+                y = y_offset + row * square_size
+                
+                target = board[row][col]
+                if not target:
+                    pygame.draw.circle(
+                        self.screen, 
+                        color_hints, 
+                        (x + square_size / 2, y + square_size / 2), 
+                        square_size / 6
+                    )
+                elif selected_piece and target.color != selected_piece.color:
+                    size = square_size * 0.18
+                    offset = square_size * 0.99
+                    
+
+                    points_tl = [
+                        (x, y),
+                        (x + size, y),
+                        (x, y + size)
+                    ]
+
+                    # Top-right
+                    points_tr = [
+                        (x + offset, y),
+                        (x + offset - size, y),
+                        (x + offset, y + size)
+                    ]
+
+                    # Bottom-left
+                    points_bl = [
+                        (x, y + offset),
+                        (x + size, y + offset),
+                        (x, y + offset - size)
+                    ]
+
+                    # Bottom-right
+                    points_br = [
+                        (x + offset, y + offset),
+                        (x + offset - size, y + offset),
+                        (x + offset, y + offset - size)
+]
+
+                    pygame.draw.polygon(self.screen, color_hints, points_tl)
+                    pygame.draw.polygon(self.screen, color_hints, points_tr)
+                    pygame.draw.polygon(self.screen, color_hints, points_bl)
+                    pygame.draw.polygon(self.screen, color_hints, points_br)
