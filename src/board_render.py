@@ -15,7 +15,7 @@ class BoardRender:
                 asset = pygame.transform.smoothscale(asset, (int(square_size), int(square_size)))
                 self.pieces_assets[f"{color}{name}"] = asset
 
-    def draw(self, board, screen_size, valid_moves=None, selected=None, last_move=None):
+    def draw(self, board, screen_size, valid_moves=None, selected=None, last_move=None, checked_king_pos=None):
         width, height = screen_size
         square_size = min(width, height) // 8
         prymary_color = (240, 216, 180)
@@ -23,6 +23,9 @@ class BoardRender:
         # Light highlight color and dark highlight color
         light_hc = (129, 150, 105)
         dark_hc = (100, 110, 64)
+        # Check and checkmate colors
+        light_check_color = (205, 80, 80)
+        dark_check_color = (170, 162, 58)
         
         x_offset = (width - 8 * square_size) // 2
         y_offset = (height - 8 * square_size) // 2
@@ -54,6 +57,13 @@ class BoardRender:
                             color = (205, 210, 106)
                         else:
                             color = (170, 162, 58)
+                            
+                # Highlight the checked king                            
+                if checked_king_pos and (j, i) == checked_king_pos:
+                    if (i + j) % 2 == 0:
+                        color = light_check_color
+                    else:
+                        color = dark_check_color
                 
                 pygame.draw.rect(self.screen, color, rect)
         
