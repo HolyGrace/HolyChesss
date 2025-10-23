@@ -40,6 +40,17 @@ class Game:
                     return
                 
                 piece = self.board.grid[self.selected[0]][self.selected[1]]
+                target = self.board.grid[row][col]
+                
+                if target and target.color == piece.color:
+                    self.selected = (row, col)
+                    self.valid_moves = []
+                    
+                    for i in range(8):
+                        for j in range(8):
+                            if target.is_valid_move((row, col), (i, j), self.board.grid):
+                                self.valid_moves.append((i, j))
+                    return
                 
                 if piece and piece.is_valid_move(self.selected, (row, col), self.board.grid):
                     original_piece = self.board.grid[row][col]
