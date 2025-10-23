@@ -10,6 +10,7 @@ class Game:
         self.board_render = BoardRender(screen)
         self.selected = None
         self.valid_moves = []
+        self.last_move = None
         self.turn = "white"
         
         # Initialize Pygame mixer
@@ -52,6 +53,7 @@ class Game:
                         print("Invalid move: You can't put your king in check")
                     else:                    
                         piece.position = (row, col)
+                        self.last_move = (self.selected, (row, col))
                         
                         if original_piece:
                             self.sounds["capture"].play()
@@ -108,5 +110,5 @@ class Game:
             print("Selected: ", self.selected, "| Valid Moves: ", self.valid_moves)
                     
     def update(self, screen_size):
-        self.board_render.draw(self.board.grid, screen_size, self.valid_moves, self.selected)
+        self.board_render.draw(self.board.grid, screen_size, self.valid_moves, self.selected, self.last_move)
         

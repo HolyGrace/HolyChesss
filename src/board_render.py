@@ -15,7 +15,7 @@ class BoardRender:
                 asset = pygame.transform.smoothscale(asset, (int(square_size), int(square_size)))
                 self.pieces_assets[f"{color}{name}"] = asset
 
-    def draw(self, board, screen_size, valid_moves=None, selected=None):
+    def draw(self, board, screen_size, valid_moves=None, selected=None, last_move=None):
         width, height = screen_size
         square_size = min(width, height) // 8
         prymary_color = (240, 216, 180)
@@ -45,6 +45,15 @@ class BoardRender:
                         color = light_hc
                     else:
                         color = dark_hc
+                        
+                # Highlight chess squares from the last move
+                if last_move:
+                    start, end = last_move
+                    if (j, i) == start or (j, i) == end:
+                        if (i + j) % 2 == 0:
+                            color = (205, 210, 106)
+                        else:
+                            color = (170, 162, 58)
                 
                 pygame.draw.rect(self.screen, color, rect)
         
