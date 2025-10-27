@@ -1,6 +1,15 @@
 import pygame
 
 class BoardRender:
+    LIGHT_SQUARE = (240, 216, 180)
+    DARK_SQUARE = (181, 136, 98)
+    LIGHT_HINT = (129, 150, 105)
+    DARK_HINT = (100, 110, 64)
+    LIGHT_HIGHLIGHT = (205, 210, 106)
+    DARK_HIGHLIGHT = (170, 162, 58)
+    LIGHT_CHECK = (205, 80, 80)
+    DARK_CHECK = (163, 64, 64)
+    
     def __init__(self, screen):
         self.screen = screen
         self.pieces_assets = {}
@@ -18,117 +27,89 @@ class BoardRender:
     def draw(self, board, screen_size, valid_moves=None, selected=None, last_move=None, checked_king_pos=None):
         width, height = screen_size
         square_size = min(width, height) // 8
-        prymary_color = (240, 216, 180)
-        secundary_color = (181, 136, 98)
-        # Light highlight color and dark highlight color
-        light_hc = (129, 150, 105)
-        dark_hc = (100, 110, 64)
-        # Check and checkmate colors
-        light_check_color = (205, 80, 80)
-        dark_check_color = (170, 162, 58)
-        
         x_offset = (width - 8 * square_size) // 2
         y_offset = (height - 8 * square_size) // 2
         
         if not self.pieces_assets or self.pieces_assets[list(self.pieces_assets.keys())[0]].get_width() != square_size:
             self.load_pieces(square_size)
             
-        for i in range(8):
-            for j in range(8):
-                color = prymary_color if (i+j)%2 == 0 else secundary_color
+        for col in range(8):
+            for row in range(8):
                 rect = pygame.Rect(
-                    int((i*square_size) + x_offset), 
-                    int(j*square_size) + y_offset, 
-                    int(square_size + 1), 
-                    int(square_size + 1)
+                    int((col * square_size) + x_offset),
+                    int((row * square_size) + y_offset),
+                    int(square_size + 1),
+                    int(square_size + 1),
                 )
+                self._draw_square(rect, row, col, selected, last_move, checked_king_pos)
+                self._draw_piece(board, rect, row, col)
                 
-                if selected == (j, i):
-                    if (i + j) % 2 == 0:
-                        color = light_hc
-                    else:
-                        color = dark_hc
-                        
-                # Highlight chess squares from the last move
-                if last_move:
-                    start, end = last_move
-                    if (j, i) == start or (j, i) == end:
-                        if (i + j) % 2 == 0:
-                            color = (205, 210, 106)
-                        else:
-                            color = (170, 162, 58)
-                            
-                # Highlight the checked king                            
-                if checked_king_pos and (j, i) == checked_king_pos:
-                    if (i + j) % 2 == 0:
-                        color = light_check_color
-                    else:
-                        color = dark_check_color
-                
-                pygame.draw.rect(self.screen, color, rect)
-        
-                piece = board[j][i]
-                if piece:
-                    key = piece.symbol()
-                    asset = self.pieces_assets.get(key)
-                    if asset:
-                        self.screen.blit(asset, rect.topleft)
-                        
         if valid_moves:
-            selected_piece = board[selected[0]][selected[1]] if selected else None
+            self._draw_valid_moves(board, valid_moves, selected, square_size, x_offset, y_offset)
+                        
+    # Rendering submethods
+    def _get_square_color(self, row, col):
+        return self.LIGHT_SQUARE if (row + col) % 2 == 0 else self.DARK_SQUARE
+
+    def _draw_square(self, rect, row, col, selected, last_move, checked_king_pos):
+        color = self._get_square_color(row, col)
+
+        # Casilla seleccionada
+        if selected == (row, col):
+            color = self.LIGHT_HINT if (row + col) % 2 == 0 else self.DARK_HINT
+
+        # Last move
+        if last_move:
+            start, end = last_move
+            if (row, col) == start or (row, col) == end:
+                color = self.LIGHT_HIGHLIGHT if (row + col) % 2 == 0 else self.DARK_HIGHLIGHT
+
+        # Check
+        if checked_king_pos and (row, col) == checked_king_pos:
+            color = self.LIGHT_CHECK if (row + col) % 2 == 0 else self.DARK_CHECK
+
+        pygame.draw.rect(self.screen, color, rect)
+
+    def _draw_piece(self, board, rect, row, col):
+        piece = board[row][col]
+        if not piece:
+            return
+        asset = self.pieces_assets.get(piece.symbol())
+        if asset:
+            self.screen.blit(asset, rect.topleft)
+
+    def _draw_valid_moves(self, board, valid_moves, selected, square_size, x_offset, y_offset):
+        selected_piece = board[selected[0]][selected[1]] if selected else None
+
+        for row, col in valid_moves:
+            hint_color = self.LIGHT_HINT if (row + col) % 2 == 0 else self.DARK_HINT
+            x = x_offset + col * square_size
+            y = y_offset + row * square_size
+            target = board[row][col]
+
+            if not target:
+                # Movimiento vacío
+                pygame.draw.circle(
+                    self.screen,
+                    hint_color,
+                    (x + square_size / 2, y + square_size / 2),
+                    square_size / 6,
+                )
+            elif selected_piece and target.color != selected_piece.color:
+                # Movimiento de captura
+                self._draw_capture_hints(x, y, square_size, hint_color)
+
+    def _draw_capture_hints(self, x, y, square_size, color):
+        size = square_size * 0.18
+        offset = square_size * 0.99
+
+        corners = {
+            "tl": [(x, y), (x + size, y), (x, y + size)],
+            "tr": [(x + offset, y), (x + offset - size, y), (x + offset, y + size)],
+            "bl": [(x, y + offset), (x + size, y + offset), (x, y + offset - size)],
+            "br": [(x + offset, y + offset), (x + offset - size, y + offset), (x + offset, y + offset - size)],
+        }
+
+        for points in corners.values():
+            pygame.draw.polygon(self.screen, color, points)
             
-            for move in valid_moves:
-                row, col = move
-                
-                if (row + col) % 2 == 0:
-                    color_hints = light_hc
-                else:
-                    color_hints = dark_hc
-                    
-                x = x_offset + col * square_size
-                y = y_offset + row * square_size
-                
-                target = board[row][col]
-                if not target:
-                    pygame.draw.circle(
-                        self.screen, 
-                        color_hints, 
-                        (x + square_size / 2, y + square_size / 2), 
-                        square_size / 6
-                    )
-                elif selected_piece and target.color != selected_piece.color:
-                    size = square_size * 0.18
-                    offset = square_size * 0.99
-                    
-
-                    points_tl = [
-                        (x, y),
-                        (x + size, y),
-                        (x, y + size)
-                    ]
-
-                    # Top-right
-                    points_tr = [
-                        (x + offset, y),
-                        (x + offset - size, y),
-                        (x + offset, y + size)
-                    ]
-
-                    # Bottom-left
-                    points_bl = [
-                        (x, y + offset),
-                        (x + size, y + offset),
-                        (x, y + offset - size)
-                    ]
-
-                    # Bottom-right
-                    points_br = [
-                        (x + offset, y + offset),
-                        (x + offset - size, y + offset),
-                        (x + offset, y + offset - size)
-]
-
-                    pygame.draw.polygon(self.screen, color_hints, points_tl)
-                    pygame.draw.polygon(self.screen, color_hints, points_tr)
-                    pygame.draw.polygon(self.screen, color_hints, points_bl)
-                    pygame.draw.polygon(self.screen, color_hints, points_br)
