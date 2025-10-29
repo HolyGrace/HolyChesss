@@ -3,25 +3,36 @@ from board import Board
 from board_render import BoardRender
 from piece import Queen, Rook, Knight, Bishop, Pawn, King
 
+
 class Game:
+    """High level game controller handling state, moves and input.
+
+    Parameters
+    ----------
+    screen : pygame.Surface
+        Surface used for rendering and audio initialization.
+    """
+
     def __init__(self, screen):
         self.screen = screen
         self.board = Board()
         self.board.setup_pieces()
         self.board_render = BoardRender(screen)
 
+        # Selection / UI
         self.selected = None
         self.valid_moves = []
         self.checked_king_pos = None
         self.last_move = None
         self.turn = "white"
-        
-        self.en_passant_target = None # Square (row, col) vulnerable to 'en passant'
-        self.awaiting_promotion = None # Square (row, col) of pawn to be promoted
+
+        # Special rules state
+        self.en_passant_target = None  # Square (row, col) vulnerable to 'en passant'
+        self.awaiting_promotion = None  # Square (row, col) of pawn to be promoted
         self.game_over = False
         self.game_result = ""
 
-        # Initialize sounds
+        # Initialize sounds (may raise if mixer or files are unavailable)
         pygame.mixer.init()
         self.sounds = {
             "move": pygame.mixer.Sound("assets/sounds/Move.ogg"),
@@ -29,14 +40,21 @@ class Game:
         }
 
     def handle_click(self, pos, screen_size):
-        
+        """Handle a mouse click at pixel coordinates ``pos``.
+
+        This method converts the pixel position into a board square and
+        either selects a piece, attempts a move, or forwards the click to
+        the promotion UI when applicable. If the game is over the click
+        is ignored.
+        """
+
         if self.game_over:
             return
-        
+
         if self.awaiting_promotion:
             self._handle_promotion_click(pos, screen_size)
             return
-        
+
         row, col = self._get_square_from_pos(pos, screen_size)
         if row is None or col is None:
             self._clear_selection()
@@ -52,6 +70,10 @@ class Game:
             print(f"En Passant Target: {self.en_passant_target}")
 
     def _handle_selection(self, row, col):
+        """Select the piece at (row, col) if it belongs to the current turn.
+
+        On success sets ``self.selected`` and computes ``self.valid_moves``.
+        """
         piece = self.board.grid[row][col]
         if piece and piece.color == self.turn:
             self.selected = (row, col)
@@ -60,6 +82,12 @@ class Game:
             self._clear_selection()
 
     def _handle_move_or_reselect(self, row, col):
+        """When a piece is selected, either move it to (row,col) or change selection.
+
+        If the clicked square contains a friendly piece, the selection is
+        changed. If the target is one of the precalculated valid moves the
+        move is attempted.
+        """
         if self.selected == (row, col):
             # Deselect
             self._clear_selection()
@@ -80,6 +108,12 @@ class Game:
             self._clear_selection()
 
     def _attempt_move(self, piece, row, col):
+        """Perform the move for ``piece`` to (row, col) with rule handling.
+
+        This method updates the model, handles en-passant captures,
+        castling rook motion, pawn promotion state, plays sounds and
+        validates that the move does not leave the mover's king in check.
+        """
         start_pos = self.selected
         start_row, start_col = start_pos
         end_pos = (row, col)
@@ -155,6 +189,12 @@ class Game:
         self._update_game_state()
 
     def _calculate_all_legal_moves_for_piece(self, piece, pos):
+        """Return all legal destination squares for ``piece`` at ``pos``.
+
+        The function consults the piece's basic movement rules and then
+        filters out moves that would leave the player's own king in check.
+        Castling moves for the king are appended as applicable.
+        """
         valid = []
         for i in range(8):
             for j in range(8):
@@ -176,6 +216,12 @@ class Game:
         return valid
     
     def _move_leaves_king_safe(self, start_pos, end_pos):
+        """Return True if performing the move from ``start_pos`` to ``end_pos`` keeps king safe.
+
+        The method simulates the move on the board and queries
+        :py:meth:`Board.is_in_check` for the moving side. The board is
+        reverted before returning.
+        """
         piece = self.board.grid[start_pos[0]][start_pos[1]]
         target_piece = self.board.grid[end_pos[0]][end_pos[1]]
         
@@ -192,6 +238,11 @@ class Game:
         return is_safe
     
     def _get_all_legal_moves_for_color(self, color):
+        """Return a flat list of legal moves for all pieces of ``color``.
+
+        The returned list contains destination squares; callers should
+        combine these with piece positions if needed.
+        """
         all_moves = []
         for piece, pos in self.board.pieces_of_color(color):
             moves = self._calculate_all_legal_moves_for_piece(piece, pos)
@@ -200,6 +251,12 @@ class Game:
         return all_moves
     
     def _update_game_state(self):
+        """Recalculate checks, checkmate/stalemate and advance the turn.
+
+        This updates internal flags such as ``self.checked_king_pos``,
+        ``self.game_over`` and ``self.game_result``. If the game continues
+        the turn is switched.
+        """
         next_turn = "black" if self.turn == "white" else "white"
         
         is_in_check = self.board.is_in_check(next_turn)
@@ -233,10 +290,16 @@ class Game:
             self._clear_selection()
 
     def _clear_selection(self):
+        """Clear any current selection and the list of valid moves."""
         self.selected = None
         self.valid_moves = []
 
     def _get_square_from_pos(self, pos, screen_size):
+        """Convert pixel coordinates to a board square (row, col).
+
+        Returns (row, col) if inside the board area or (None, None) when the
+        click was outside the board bounds.
+        """
         width, height = screen_size
         square_size = min(width, height) // 8
         x_offset = (width - 8 * square_size) // 2
@@ -251,12 +314,24 @@ class Game:
         return None, None
 
     def _play_sound(self, original_piece):
+        """Play capture or move sound depending on whether ``original_piece`` existed.
+
+        ``original_piece`` may be ``True`` in the code where en-passant
+        captured state was passed; the method treats any truthy value as
+        a capture.
+        """
         if original_piece:
             self.sounds["capture"].play()
         else:
             self.sounds["move"].play()
             
     def _handle_promotion_click(self, pos, screen_size):
+        """Handle a click when a pawn promotion is pending.
+
+        The method maps the clicked promotion choice into the corresponding
+        piece class (Queen, Rook, Knight, Bishop) and replaces the pawn on
+        the board.
+        """
         promo_row, promo_col = self.awaiting_promotion
         pawn = self.board.grid[promo_row][promo_col]
         if not pawn: return

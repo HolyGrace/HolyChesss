@@ -10,13 +10,33 @@ class BoardRender:
     LIGHT_CHECK = (205, 80, 80)
     DARK_CHECK = (163, 64, 64)
     
+    """Canvas and asset manager for drawing the chess board.
+
+    Parameters
+    ----------
+    screen : pygame.Surface
+        The pygame surface where all drawing operations will be blitted.
+    """
+
     def __init__(self, screen):
         self.screen = screen
         self.pieces_assets = {}
         
     def load_pieces(self, square_size):
+        """Load and cache piece image assets scaled to ``square_size``.
+
+        This method resets the asset cache and reloads images from the
+        ``assets/sprites/pieces`` directory. Each image is scaled smoothly
+        to ``(square_size, square_size)``.
+
+        Parameters
+        ----------
+        square_size : int
+            Size in pixels for each board square (and therefore each piece).
+        """
+
         self.pieces_assets = {}
-        
+
         for color in ['b', 'w']:
             for name in ['P', 'R', 'N', 'B', 'Q', 'K']:
                 path = f"assets/sprites/pieces/{color}{name}.png"
@@ -25,6 +45,26 @@ class BoardRender:
                 self.pieces_assets[f"{color}{name}"] = asset
 
     def draw(self, board, screen_size, valid_moves=None, selected=None, last_move=None, checked_king_pos=None, awaiting_promotion=None):
+        """Draw the entire board and optional visual overlays.
+
+        Parameters
+        ----------
+        board : list[list[Optional[Piece]]]
+            8x8 board matrix with piece instances or ``None``.
+        screen_size : tuple[int, int]
+            (width, height) of the surface where the board should be centered.
+        valid_moves : list[tuple[int,int]] | None
+            Optional list of squares that should be highlighted as valid moves
+            for the currently selected piece.
+        selected : tuple[int,int] | None
+            Square (row, col) of the currently selected piece.
+        last_move : tuple[tuple,int], tuple[int,int] | None
+            Start and end squares of the last move ((r1,c1), (r2,c2)).
+        checked_king_pos : tuple[int,int] | None
+            If the king is in check, the king's square to highlight.
+        awaiting_promotion : tuple[int,int] | None
+            If a pawn promotion UI should be shown, the pawn's square.
+        """
         width, height = screen_size
         square_size = min(width, height) // 8
         x_offset = (width - 8 * square_size) // 2
@@ -52,9 +92,18 @@ class BoardRender:
                         
     # Rendering submethods
     def _get_square_color(self, row, col):
+        """Return the base color for a square given its coordinates.
+
+        Uses a light/dark alternating pattern where (0,0) is a light square.
+        """
+
         return self.LIGHT_SQUARE if (row + col) % 2 == 0 else self.DARK_SQUARE
 
     def _draw_square(self, rect, row, col, selected, last_move, checked_king_pos):
+        """Draw a single square including selection, last-move and check highlights.
+
+        Parameters mirror those used in :meth:`draw` but scoped to one cell.
+        """
         color = self._get_square_color(row, col)
 
         # Selected square
@@ -74,6 +123,11 @@ class BoardRender:
         pygame.draw.rect(self.screen, color, rect)
 
     def _draw_piece(self, board, rect, row, col):
+        """Blit a piece image into ``rect`` if a piece exists at (row, col).
+
+        The renderer looks up the asset by calling ``piece.symbol()`` which
+        must match the keys created in :meth:`load_pieces` (e.g. ``'wK'``).
+        """
         piece = board[row][col]
         if not piece:
             return
@@ -82,6 +136,11 @@ class BoardRender:
             self.screen.blit(asset, rect.topleft)
 
     def _draw_valid_moves(self, board, valid_moves, selected, square_size, x_offset, y_offset):
+        """Draw movement hints for squares in ``valid_moves``.
+
+        Empty target squares are shown as hollow dots; enemy-occupied squares
+        are shown with corner capture hints.
+        """
         selected_piece = board[selected[0]][selected[1]] if selected else None
 
         for row, col in valid_moves:
@@ -103,6 +162,17 @@ class BoardRender:
                 self._draw_capture_hints(x, y, square_size, hint_color)
 
     def _draw_capture_hints(self, x, y, square_size, color):
+        """Draw four corner triangles to suggest a capture on a square.
+
+        Parameters
+        ----------
+        x, y : float
+            Top-left pixel coordinates of the target square.
+        square_size : float
+            Pixel size of the square (used to compute corner offsets).
+        color : tuple[int,int,int]
+            RGB color used for the hint.
+        """
         size = square_size * 0.18
         offset = square_size * 0.99
 
@@ -117,6 +187,11 @@ class BoardRender:
             pygame.draw.polygon(self.screen, color, points)
             
     def _draw_promotion_ui(self, board, pos, square_size, x_offset, y_offset):
+        """Render a simple promotion picker adjacent to the pawn at ``pos``.
+
+        The UI draws the four usual promotion choices (Q, R, N, B) in the
+        direction away from the pawn's starting rank so it remains on-screen.
+        """
         row, col = pos
         pawn = board[row][col]
         if not pawn: return

@@ -1,10 +1,37 @@
+"""Board representation and rule helpers for HolyChess.
+
+This module implements a minimal 8x8 board container and helpers for
+common chess queries such as locating the king, enumerating pieces by
+color, detecting attacks on squares, and validating special moves like
+castling.
+
+The board stores pieces in ``self.grid`` as an 8x8 list-of-lists where
+each cell is either ``None`` or an instance of a piece class defined in
+``piece.py`` (Pawn, Rook, Knight, Bishop, Queen, King).
+"""
+
 from piece import Pawn, Rook, Knight, Bishop, Queen, King
 
+
 class Board():
+    """Container and rule helpers for an 8x8 chessboard.
+
+    Attributes
+    ----------
+    grid : list[list[Optional[Piece]]]
+        8x8 matrix with piece instances or ``None``.
+    """
+
     def __init__(self):
+        """Create an empty 8x8 board (all squares set to ``None``)."""
         self.grid = [[None for i in range(8)] for j in range(8)]
     
     def setup_pieces(self):
+        """Place the standard initial chess piece setup on the board.
+
+        Pawns are placed on ranks 2 and 7 (indices 1 and 6). The back rank
+        uses the standard R N B Q K B N R ordering for both colors.
+        """
         for i in range(8):
             self.grid[1][i] = Pawn("black", (1, i))
             self.grid[6][i] = Pawn("white", (6, i))
@@ -15,6 +42,13 @@ class Board():
             self.grid[7][i] = cls("white", (7, i))
             
     def find_king(self, color):
+        """Return the (row, col) of the king of ``color`` or ``None``.
+
+        Parameters
+        ----------
+        color : str
+            "white" or "black".
+        """
         for row, line in enumerate(self.grid):
             for col, piece in enumerate(line):
                 if piece and piece.color == color and isinstance(piece, King):
@@ -22,6 +56,12 @@ class Board():
         return None
 
     def pieces_of_color(self, color):
+        """Yield a list of tuples (piece, (row, col)) for pieces of ``color``.
+
+        This helper is useful to iterate over all pieces belonging to one
+        side for move generation and threat detection.
+        """
+
         return [
             (piece, (r, c))
             for r, row in enumerate(self.grid)
@@ -30,6 +70,11 @@ class Board():
         ]
 
     def is_path_clear(self, start, end):
+        """Return True if all squares strictly between ``start`` and ``end`` are empty.
+
+        This is a utility used by sliding pieces (rook, bishop, queen) to
+        determine whether a straight-line path is unobstructed.
+        """
         start_row, start_col = start
         end_row, end_col = end
 
@@ -48,6 +93,12 @@ class Board():
         return True
     
     def _is_square_attacked(self, pos, enemy_color):
+        """Internal: return True if any piece of ``enemy_color`` attacks ``pos``.
+
+        The function calls each piece's ``is_valid_move`` method. Some
+        piece implementations accept an additional ``en_passant_target``
+        argument; this method attempts both call signatures to be forgiving.
+        """
         for piece, (r, c) in self.pieces_of_color(enemy_color):
             try:
                 if piece.is_valid_move((r, c), pos, self.grid):
@@ -58,6 +109,11 @@ class Board():
         return False
                     
     def is_in_check(self, color):
+        """Return the king position (row, col) if ``color`` is in check, else None.
+
+        The function searches for the king and then checks whether any
+        opposing piece has a legal move that targets the king square.
+        """
         king_pos = self.find_king(color)
         if not king_pos:
             return None
@@ -70,6 +126,12 @@ class Board():
         return None
     
     def get_valid_castling_moves(self, king, king_pos):
+        """Return a list of squares the king may move to when castling.
+
+        The method verifies that the king and the corresponding rook
+        haven't moved, the path is clear and the squares the king crosses
+        are not attacked.
+        """
         moves = []
         if not king or king.has_moved:
             return []
@@ -109,6 +171,12 @@ class Board():
         return moves
     
     def is_checkmate(self, color):
+        """Return True if ``color`` has no legal move and is in check.
+
+        To detect checkmate the function ensures the side is in check and
+        then simulates all legal moves for that color: if any move removes
+        the check, the position is not checkmate.
+        """
         if not self.is_in_check(color):
             return False
 
