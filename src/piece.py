@@ -3,6 +3,18 @@ class Piece:
         self.color = color
         self.position = position
         
+    def symbol(self):
+        raise NotImplementedError
+    
+    def is_enemy(self, target):
+        return target is not None and target.color != self.color
+
+    def is_empty(self, target):
+        return target is None
+
+    def same_color(self, target):
+        return target is not None and target.color == self.color
+        
 class Pawn(Piece):
     def symbol(self):
         return f"{'w' if self.color == 'white' else 'b'}P"
@@ -12,22 +24,20 @@ class Pawn(Piece):
         end_row, end_col = end
         direction = -1 if self.color == 'white' else 1
         is_first_move = start_row == 6 if self.color == 'white' else start_row == 1
+        target = board[end_row][end_col]
         
-        if end_row == start_row + direction and end_col == start_col:
-            if board[end_row][end_col] is None:
+        # Advance simple move
+        if start_col == end_col and self.is_empty(target):
+            if end_row - start_row == direction:
                 return True
-        
-        if is_first_move:
-            mid_row = start_row + direction
-            if end_row == start_row + 2 * direction and end_col == start_col:
-                if board[mid_row][end_col] is None and board[end_row][end_col] is None:
-                    return True
-        
-        if end_row == start_row + direction and abs(end_col - start_col) == 1:
-            target = board[end_row][end_col]
-            if target is not None and target.color != self.color:
+            if is_first_move and end_row - start_row == 2 * direction and self.is_empty(board[start_row + direction][start_col]):
                 return True
-        
+
+        # Capture diagonally move
+        if abs(end_col - start_col) == 1 and end_row - start_row == direction:
+            if self.is_enemy(target):
+                return True
+
         return False
     
 class Rook(Piece):
@@ -39,24 +49,24 @@ class Rook(Piece):
         end_row, end_col = end
         target = board[end_row][end_col]
         
-        if end_row != start_row and end_col != start_col:
+        # Horizontal or vertical movement only
+        if start_row != end_row and start_col != end_col:
             return False
-                
-        if end_row == start_row:
-            if target is None or target.color != self.color:
-                for i in range(min(start_col, end_col) + 1, max(start_col, end_col)):
-                    if board[start_row][i] is not None:
-                        return False
-                return True 
-            return False
-        
-        if end_col == start_col:
-            if target is None or target.color != self.color:
-                for i in range(min(start_row, end_row) + 1, max(start_row, end_row)):
-                    if board[i][start_col] is not None:
-                        return False
-                return True 
-            return False
+
+        # Check if the path is clear
+        if start_row == end_row:
+            step = 1 if end_col > start_col else -1
+            for c in range(start_col + step, end_col, step):
+                if board[start_row][c]:
+                    return False
+        else:
+            step = 1 if end_row > start_row else -1
+            for r in range(start_row + step, end_row, step):
+                if board[r][start_col]:
+                    return False
+
+        # Allow if target is empty or an enemy
+        return self.is_empty(target) or self.is_enemy(target)
     
 class Knight(Piece):
     def symbol(self):
@@ -70,9 +80,7 @@ class Knight(Piece):
         dr, dc = abs(end_row - start_row), abs(end_col - start_col)
         
         if (dr, dc) in [(1, 2), (2, 1)]:
-            if target is None or target.color != self.color:
-                return True
-
+            return self.is_empty(target) or self.is_enemy(target)
         return False
 
 class Bishop(Piece):
@@ -94,16 +102,14 @@ class Bishop(Piece):
         step_col = 1 if dc > 0 else -1
         
         row, col = start_row + step_row, start_col + step_col
+        
         while (row, col) != (end_row, end_col):
-            if board[row][col] is not None:
+            if board[row][col]:
                 return False
             row += step_row
             col += step_col
 
-        if target is None or target.color != self.color:
-            return True
-        
-        return False
+        return self.is_empty(target) or self.is_enemy(target)
     
 class Queen(Piece):
     def symbol(self):
@@ -132,8 +138,6 @@ class King(Piece):
         dc = abs(end_col - start_col)
         
         if dr <= 1 and dc <= 1:
-            if target is None or target.color != self.color:
-                return True
-        
+            return self.is_empty(target) or self.is_enemy(target)
         return False
         
