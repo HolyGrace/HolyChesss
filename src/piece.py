@@ -1,8 +1,12 @@
-class Piece:
+from abc import ABC, abstractmethod
+
+class Piece(ABC):
     def __init__(self, color, position):
         self.color = color
         self.position = position
+        self.has_moved = False
         
+    @abstractmethod
     def symbol(self):
         raise NotImplementedError
     
@@ -19,12 +23,13 @@ class Pawn(Piece):
     def symbol(self):
         return f"{'w' if self.color == 'white' else 'b'}P"
     
-    def is_valid_move(self, start, end, board):
+    def is_valid_move(self, start, end, board, en_passant_target=None):
         start_row, start_col = start
         end_row, end_col = end
         direction = -1 if self.color == 'white' else 1
-        is_first_move = start_row == 6 if self.color == 'white' else start_row == 1
         target = board[end_row][end_col]
+        
+        is_first_move = not self.has_moved
         
         # Advance simple move
         if start_col == end_col and self.is_empty(target):
@@ -36,6 +41,9 @@ class Pawn(Piece):
         # Capture diagonally move
         if abs(end_col - start_col) == 1 and end_row - start_row == direction:
             if self.is_enemy(target):
+                return True
+            
+            if (end_row, end_col) == en_passant_target and self.is_empty(target):
                 return True
 
         return False
@@ -115,15 +123,21 @@ class Queen(Piece):
     def symbol(self):
         return f"{'w' if self.color == 'white' else 'b'}Q"
     
-    def is_valid_move(self, start, end, board):       
-        temp_rook = Rook(self.color, start)
-        temp_bishop = Bishop(self.color, start)
-        
-        return (
-            temp_rook.is_valid_move(start, end, board) 
-            or temp_bishop.is_valid_move(start, end, board)
-        )
-
+    def is_valid_move(self, start, end, board):    
+        # Queen logic   
+        if start[0] == end[0] or start[1] == end[1]:
+            temp_rook = Rook(self.color, start)
+            if not temp_rook.is_valid_move(start, end, board):
+                return False
+        # Bishop logic
+        elif abs(start[0] - end[0]) == abs(start[1] - end[1]):
+            temp_bishop = Bishop(self.color, start)
+            if not temp_bishop.is_valid_move(start, end, board):
+                return False
+        else:
+            return False
+            
+        return True
     
 class King(Piece):
     def symbol(self):
