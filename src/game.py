@@ -1,6 +1,7 @@
 import pygame
 from board import Board
 from board_render import BoardRender
+from piece import Queen, Rook, Knight, Bishop, Pawn, King
 
 class Game:
     def __init__(self, screen):
@@ -14,6 +15,11 @@ class Game:
         self.checked_king_pos = None
         self.last_move = None
         self.turn = "white"
+        
+        self.en_passant_target = None # Square (row, col) vulnerable to 'en passant'
+        self.awaiting_promotion = None # Square (row, col) of pawn to be promoted
+        self.game_over = False
+        self.game_result = ""
 
         # Initialize sounds
         pygame.mixer.init()
@@ -23,6 +29,14 @@ class Game:
         }
 
     def handle_click(self, pos, screen_size):
+        
+        if self.game_over:
+            return
+        
+        if self.awaiting_promotion:
+            self._handle_promotion_click(pos, screen_size)
+            return
+        
         row, col = self._get_square_from_pos(pos, screen_size)
         if row is None or col is None:
             self._clear_selection()
@@ -35,12 +49,13 @@ class Game:
 
         if __debug__:
             print(f"Selected: {self.selected} | Valid Moves: {self.valid_moves}")
+            print(f"En Passant Target: {self.en_passant_target}")
 
     def _handle_selection(self, row, col):
         piece = self.board.grid[row][col]
         if piece and piece.color == self.turn:
             self.selected = (row, col)
-            self.valid_moves = self._calculate_valid_moves(piece, (row, col))
+            self.valid_moves = self._calculate_all_legal_moves_for_piece(piece, (row, col))
         else:
             self._clear_selection()
 
@@ -59,64 +74,163 @@ class Game:
             return
 
         # Try to move
-        if piece and piece.is_valid_move(self.selected, (row, col), self.board.grid):
+        if (row, col) in self.valid_moves:
             self._attempt_move(piece, row, col)
+        else:
+            self._clear_selection()
 
     def _attempt_move(self, piece, row, col):
-        original_piece = self.board.grid[row][col]
         start_pos = self.selected
+        start_row, start_col = start_pos
+        end_pos = (row, col)
 
-        # Apply temporary movement
+        is_en_passant = isinstance(piece, Pawn) and end_pos == self.en_passant_target
+        if is_en_passant:
+            # The captured piece is *behind* the Pawn
+            capture_row = start_row
+            capture_col = col
+            original_piece = self.board.grid[capture_row][capture_col]
+            self.board.grid[capture_row][capture_col] = None
+        else:
+            original_piece = self.board.grid[row][col]
+
+        # Apply temporary move
         self.board.grid[row][col] = piece
         self.board.grid[start_pos[0]][start_pos[1]] = None
 
-        # If the move leaves the king in check, reverse it
+        is_castle = isinstance(piece, King) and abs(start_col - col) == 2
+        rook_start = None
+        rook_end = None
+        if is_castle:
+            if col == 6:
+                rook_start, rook_end = (row, 7), (row, 5)
+            elif col == 2:
+                rook_start, rook_end = (row, 0), (row, 3)
+            
+            # Temporarily move the rook
+            self.board.grid[rook_end[0]][rook_end[1]] = self.board.grid[rook_start[0]][rook_start[1]]
+            self.board.grid[rook_start[0]][rook_start[1]] = None
+
+
+        # If the move already puts the king in check, revert it
         if self.board.is_in_check(self.turn):
             self.board.grid[start_pos[0]][start_pos[1]] = piece
-            self.board.grid[row][col] = original_piece
+            self.board.grid[row][col] = original_piece # Devolver pieza capturada (o None)
+            
+            # Revert en passant if necessary
+            if is_en_passant:
+                self.board.grid[capture_row][capture_col] = original_piece
+            
+            # Revert castling if necessary
+            if is_castle:
+                self.board.grid[rook_start[0]][rook_start[1]] = self.board.grid[rook_end[0]][rook_end[1]]
+                self.board.grid[rook_end[0]][rook_end[1]] = None
+
             print("Invalid move: You can't put your king in check")
             return
+        
+        # Update piece state
+        piece.position = end_pos
+        piece.has_moved = True
+        self.last_move = (start_pos, end_pos)
+        
+        # Permanently move the rook (castling)
+        if is_castle:
+            rook = self.board.grid[rook_end[0]][rook_end[1]]
+            rook.position = rook_end
+            rook.has_moved = True
 
-        # Valid move, confirm
-        piece.position = (row, col)
-        self.last_move = (start_pos, (row, col))
-        self._play_sound(original_piece)
+        self._play_sound(original_piece or is_en_passant)
 
-        # Check or checkmate
-        self._check_after_move(original_piece)
-        self._switch_turn()
+        if isinstance(piece, Pawn) and abs(start_row - row) == 2:
+            self.en_passant_target = (start_row + (1 if piece.color == 'black' else -1), start_col)
+        else:
+            self.en_passant_target = None
 
-    def _calculate_valid_moves(self, piece, pos):
+        if isinstance(piece, Pawn) and (row == 0 or row == 7):
+            self.awaiting_promotion = end_pos
+            self._clear_selection()
+            return
+
+        self._update_game_state()
+
+    def _calculate_all_legal_moves_for_piece(self, piece, pos):
         valid = []
         for i in range(8):
             for j in range(8):
-                if piece.is_valid_move(pos, (i, j), self.board.grid):
-                    original_piece = self.board.grid[i][j]
-                    self.board.grid[i][j] = piece
-                    self.board.grid[pos[0]][pos[1]] = None
-                    still_in_check = self.board.is_in_check(piece.color)
-                    self.board.grid[pos[0]][pos[1]] = piece
-                    self.board.grid[i][j] = original_piece
-                    if not still_in_check:
+                is_valid_basic_move = False
+                if isinstance(piece, Pawn):
+                    is_valid_basic_move = piece.is_valid_move(pos, (i, j), self.board.grid, self.en_passant_target)
+                else:
+                    is_valid_basic_move = piece.is_valid_move(pos, (i, j), self.board.grid)
+
+                if is_valid_basic_move:
+                    if self._move_leaves_king_safe(pos, (i, j)):
                         valid.append((i, j))
+        
+        if isinstance(piece, King):
+            castling_moves = self.board.get_valid_castling_moves(piece, pos)
+            for move in castling_moves:
+                valid.append(move)
+                
         return valid
+    
+    def _move_leaves_king_safe(self, start_pos, end_pos):
+        piece = self.board.grid[start_pos[0]][start_pos[1]]
+        target_piece = self.board.grid[end_pos[0]][end_pos[1]]
+        
+        # Simulate
+        self.board.grid[end_pos[0]][end_pos[1]] = piece
+        self.board.grid[start_pos[0]][start_pos[1]] = None
 
-    def _check_after_move(self, original_piece):
+        is_safe = not self.board.is_in_check(piece.color)
+
+        # Revert the move
+        self.board.grid[start_pos[0]][start_pos[1]] = piece
+        self.board.grid[end_pos[0]][end_pos[1]] = target_piece
+        
+        return is_safe
+    
+    def _get_all_legal_moves_for_color(self, color):
+        all_moves = []
+        for piece, pos in self.board.pieces_of_color(color):
+            moves = self._calculate_all_legal_moves_for_piece(piece, pos)
+            if moves:
+                all_moves.extend(moves)
+        return all_moves
+    
+    def _update_game_state(self):
         next_turn = "black" if self.turn == "white" else "white"
-        check_pos = self.board.is_in_check(next_turn)
+        
+        is_in_check = self.board.is_in_check(next_turn)
+        all_legal_moves = self._get_all_legal_moves_for_color(next_turn)
 
-        if self.board.is_checkmate(next_turn):
-            print(f"Checkmate! {self.turn} wins!")
-            self.checked_king_pos = check_pos
-        elif check_pos:
-            print(f"Check to {next_turn}!")
-            self.checked_king_pos = check_pos
+        if is_in_check and not all_legal_moves:
+            # Checkmate
+            self.game_over = True
+            self.game_result = f"Checkmate! {self.turn.capitalize()} wins!"
+            self.checked_king_pos = is_in_check
+            #self.sounds["game_over"].play()
+        
+        elif not is_in_check and not all_legal_moves:
+            # Stalemate
+            self.game_over = True
+            self.game_result = "Stalemate! It's a draw!"
+            #self.sounds["game_over"].play()
+            
+        elif is_in_check:
+            # Only Check
+            self.checked_king_pos = is_in_check
+            
         else:
             self.checked_king_pos = None
 
-    def _switch_turn(self):
-        self.turn = "black" if self.turn == "white" else "white"
-        self._clear_selection()
+        # If the game hasn't ended, switch turns
+        if not self.game_over:
+            self.turn = next_turn
+            self._clear_selection()
+        else:
+            self._clear_selection()
 
     def _clear_selection(self):
         self.selected = None
@@ -141,6 +255,34 @@ class Game:
             self.sounds["capture"].play()
         else:
             self.sounds["move"].play()
+            
+    def _handle_promotion_click(self, pos, screen_size):
+        promo_row, promo_col = self.awaiting_promotion
+        pawn = self.board.grid[promo_row][promo_col]
+        if not pawn: return
+
+        clicked_row, clicked_col = self._get_square_from_pos(pos, screen_size)
+        if clicked_col != promo_col:
+            return
+
+        direction = 1 if promo_row == 0 else -1
+        choices = [Queen, Rook, Knight, Bishop]
+        
+        chosen_class = None
+        for i, choice_class in enumerate(choices):
+            if clicked_row == promo_row + (i * direction):
+                chosen_class = choice_class
+                break
+        
+        if chosen_class:
+            # Perform the promotion
+            new_piece = chosen_class(pawn.color, (promo_row, promo_col))
+            new_piece.has_moved = True # Importante si se promociona a Torre
+            self.board.grid[promo_row][promo_col] = new_piece
+            
+            self.awaiting_promotion = None
+            self._update_game_state()
+            self.sounds["capture"].play()
 
     def update(self, screen_size):
         self.board_render.draw(
@@ -150,4 +292,18 @@ class Game:
             self.selected,
             self.last_move,
             self.checked_king_pos,
+            awaiting_promotion=self.awaiting_promotion
         )
+        
+        # Display game over text
+        if self.game_over:
+            font = pygame.font.SysFont(None, 50)
+            text = font.render(self.game_result, True, (255, 255, 255))
+            text_rect = text.get_rect(center=(screen_size[0] / 2, screen_size[1] / 2))
+            
+            s = pygame.Surface((text_rect.width + 20, text_rect.height + 20))
+            s.set_alpha(150)
+            s.fill((0,0,0))
+            self.screen.blit(s, (text_rect.left - 10, text_rect.top - 10))
+            
+            self.screen.blit(text, text_rect)

@@ -24,7 +24,7 @@ class BoardRender:
                 asset = pygame.transform.smoothscale(asset, (int(square_size), int(square_size)))
                 self.pieces_assets[f"{color}{name}"] = asset
 
-    def draw(self, board, screen_size, valid_moves=None, selected=None, last_move=None, checked_king_pos=None):
+    def draw(self, board, screen_size, valid_moves=None, selected=None, last_move=None, checked_king_pos=None, awaiting_promotion=None):
         width, height = screen_size
         square_size = min(width, height) // 8
         x_offset = (width - 8 * square_size) // 2
@@ -46,6 +46,9 @@ class BoardRender:
                 
         if valid_moves:
             self._draw_valid_moves(board, valid_moves, selected, square_size, x_offset, y_offset)
+            
+        if awaiting_promotion:
+            self._draw_promotion_ui(board, awaiting_promotion, square_size, x_offset, y_offset)
                         
     # Rendering submethods
     def _get_square_color(self, row, col):
@@ -54,7 +57,7 @@ class BoardRender:
     def _draw_square(self, rect, row, col, selected, last_move, checked_king_pos):
         color = self._get_square_color(row, col)
 
-        # Casilla seleccionada
+        # Selected square
         if selected == (row, col):
             color = self.LIGHT_HINT if (row + col) % 2 == 0 else self.DARK_HINT
 
@@ -88,7 +91,7 @@ class BoardRender:
             target = board[row][col]
 
             if not target:
-                # Movimiento vacío
+                # Empty movement
                 pygame.draw.circle(
                     self.screen,
                     hint_color,
@@ -96,7 +99,7 @@ class BoardRender:
                     square_size / 6,
                 )
             elif selected_piece and target.color != selected_piece.color:
-                # Movimiento de captura
+                # Capture movement
                 self._draw_capture_hints(x, y, square_size, hint_color)
 
     def _draw_capture_hints(self, x, y, square_size, color):
@@ -112,4 +115,36 @@ class BoardRender:
 
         for points in corners.values():
             pygame.draw.polygon(self.screen, color, points)
+            
+    def _draw_promotion_ui(self, board, pos, square_size, x_offset, y_offset):
+        row, col = pos
+        pawn = board[row][col]
+        if not pawn: return
+        
+        color_char = 'w' if pawn.color == 'white' else 'b'
+        choices = ['Q', 'R', 'N', 'B']
+        
+        # Draw towards the bottom if it's white (row 0), towards the top if it's black (row 7)
+        direction = 1 if row == 0 else -1 
+        
+        for i, piece_char in enumerate(choices):
+            draw_row = row + (i * direction)
+            if not (0 <= draw_row < 8): break  # Don't draw outside the board boundaries
+                
+            rect = pygame.Rect(
+                int((col * square_size) + x_offset),
+                int((draw_row * square_size) + y_offset),
+                int(square_size + 1),
+                int(square_size + 1)
+            )
+            
+            # Draw a resolved background
+            bg_color = self.LIGHT_HIGHLIGHT if (draw_row + col) % 2 == 0 else self.DARK_HIGHLIGHT
+            pygame.draw.rect(self.screen, bg_color, rect)
+            
+            # Highlight the chosen piece
+            asset_key = f"{color_char}{piece_char}"
+            asset = self.pieces_assets.get(asset_key)
+            if asset:
+                self.screen.blit(asset, rect.topleft)
             
