@@ -1,6 +1,20 @@
 from abc import ABC, abstractmethod
 
+
 class Piece(ABC):
+    """Abstract base class for all chess pieces.
+
+    Attributes
+    ----------
+    color : str
+        Either "white" or "black".
+    position : tuple[int,int]
+        Current (row, col) of the piece on the board.
+    has_moved : bool
+        Whether the piece has previously moved (affects castling and pawn
+        initial two-square advance).
+    """
+
     def __init__(self, color, position):
         self.color = color
         self.position = position
@@ -8,22 +22,36 @@ class Piece(ABC):
         
     @abstractmethod
     def symbol(self):
+        """Return a short string used by the renderer to identify the piece asset.
+
+        Example: ``'wK'`` for white king, ``'bP'`` for black pawn.
+        """
         raise NotImplementedError
     
     def is_enemy(self, target):
+        """Return True if ``target`` is a piece of the opposite color."""
         return target is not None and target.color != self.color
 
     def is_empty(self, target):
+        """Return True if ``target`` is ``None`` (empty square)."""
         return target is None
 
     def same_color(self, target):
+        """Return True if ``target`` is a piece of the same color."""
         return target is not None and target.color == self.color
         
+
 class Pawn(Piece):
     def symbol(self):
         return f"{'w' if self.color == 'white' else 'b'}P"
     
     def is_valid_move(self, start, end, board, en_passant_target=None):
+        """Validate pawn movement including initial two-square advance and en-passant.
+
+        This method checks only the pawn's movement and capture rules. It
+        does not check whether moving the pawn would leave the king in
+        check.
+        """
         start_row, start_col = start
         end_row, end_col = end
         direction = -1 if self.color == 'white' else 1
@@ -48,11 +76,17 @@ class Pawn(Piece):
 
         return False
     
+
 class Rook(Piece):
     def symbol(self):
         return f"{'w' if self.color == 'white' else 'b'}R"
     
     def is_valid_move(self, start, end, board):
+        """Validate a rook's straight-line move (horizontal or vertical).
+
+        The function returns True if all squares between start and end are
+        empty and the destination is empty or occupied by an enemy.
+        """
         start_row, start_col = start
         end_row, end_col = end
         target = board[end_row][end_col]
@@ -76,11 +110,13 @@ class Rook(Piece):
         # Allow if target is empty or an enemy
         return self.is_empty(target) or self.is_enemy(target)
     
+
 class Knight(Piece):
     def symbol(self):
         return f"{'w' if self.color == 'white' else 'b'}N"
     
     def is_valid_move(self, start, end, board):
+        """Validate a knight move (L-shape)."""
         start_row, start_col = start
         end_row, end_col = end
         target = board[end_row][end_col]
@@ -91,11 +127,17 @@ class Knight(Piece):
             return self.is_empty(target) or self.is_enemy(target)
         return False
 
+
 class Bishop(Piece):
     def symbol(self):
         return f"{'w' if self.color == 'white' else 'b'}B"
     
     def is_valid_move(self, start, end, board):
+        """Validate a bishop's diagonal move.
+
+        Checks that the move is along a diagonal and that all squares
+        between start and end are empty.
+        """
         start_row, start_col = start
         end_row, end_col = end
         target = board[end_row][end_col]
@@ -119,17 +161,23 @@ class Bishop(Piece):
 
         return self.is_empty(target) or self.is_enemy(target)
     
+
 class Queen(Piece):
     def symbol(self):
         return f"{'w' if self.color == 'white' else 'b'}Q"
     
     def is_valid_move(self, start, end, board):    
-        # Queen logic   
+        """Validate a queen move by delegating to rook/bishop logic.
+
+        The queen moves like a rook or a bishop; this method creates small
+        temporary helpers to reuse that logic.
+        """
+        # Rook-like movement
         if start[0] == end[0] or start[1] == end[1]:
             temp_rook = Rook(self.color, start)
             if not temp_rook.is_valid_move(start, end, board):
                 return False
-        # Bishop logic
+        # Bishop-like movement
         elif abs(start[0] - end[0]) == abs(start[1] - end[1]):
             temp_bishop = Bishop(self.color, start)
             if not temp_bishop.is_valid_move(start, end, board):
@@ -139,11 +187,18 @@ class Queen(Piece):
             
         return True
     
+
 class King(Piece):
     def symbol(self):
         return f"{'w' if self.color == 'white' else 'b'}K"
     
     def is_valid_move(self, start, end, board):
+        """Validate the king's one-square move (castling evaluated elsewhere).
+
+        This method only checks the one-square movement rule and whether
+        the target square is empty or contains an enemy. Castling logic
+        (including attacked squares) is handled by :class:`Board`.
+        """
         start_row, start_col = start
         end_row, end_col = end
         target = board[end_row][end_col]
